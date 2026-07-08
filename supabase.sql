@@ -16,6 +16,14 @@ create table if not exists stores (
   welcome_tip text default '口コミ投稿が、お店の励みになります。ぜひご協力をお願いします！',
   qs jsonb not null default '[]',
   hints jsonb not null default '[]',
+  tones jsonb not null default '[]',
+  rand_prompts jsonb not null default '[]',
+  len_min integer default 100,
+  len_max integer default 330,
+  ai_provider text default 'claude',
+  hotpepper_url text default '',
+  tripadvisor_url text default '',
+  gacha jsonb not null default '{"enabled":false,"prizes":[]}',
   client_password text not null,
   active boolean default true,
   created_at timestamptz default now()
@@ -29,6 +37,29 @@ create table if not exists responses (
   created_at timestamptz default now()
 );
 
+create table if not exists coupons (
+  id text primary key,
+  store_id text references stores(id) on delete cascade,
+  name text not null,
+  descr text default '',
+  valid_days integer default 30,
+  active boolean default true,
+  created_at timestamptz default now()
+);
+
+create table if not exists coupon_issued (
+  id text primary key,
+  coupon_id text references coupons(id) on delete cascade,
+  store_id text,
+  code text not null,
+  name text not null,
+  expires_at timestamptz,
+  used_at timestamptz,
+  created_at timestamptz default now()
+);
+
+alter table coupons enable row level security;
+alter table coupon_issued enable row level security;
 alter table stores enable row level security;
 alter table responses enable row level security;
 

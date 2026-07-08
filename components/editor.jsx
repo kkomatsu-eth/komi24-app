@@ -149,10 +149,14 @@ export function StoreEditor({ store, isService, onSaved }) {
     try {
       const payload = {
         id: form.id, name: form.name, desc: form.desc, mapsUrl: form.mapsUrl,
+        hotpepperUrl: form.hotpepperUrl || "", tripadvisorUrl: form.tripadvisorUrl || "",
         keywords: form.keywords, note: form.note, lineUrl: form.lineUrl,
         lineKeyword: form.lineKeyword, logo: form.logo,
         welcomeTitle: form.welcomeTitle, welcomeTip: form.welcomeTip,
         qs: form.qs, hints: form.hints,
+        tones: form.tones || [], randPrompts: form.randPrompts || [],
+        lenMin: Number(form.lenMin) || 100, lenMax: Number(form.lenMax) || 330,
+        aiProvider: form.aiProvider || "claude",
       };
       if (isService && form.clientPassword) payload.clientPassword = form.clientPassword;
       if (!isService && form.newPassword) payload.clientPassword = form.newPassword;
@@ -169,7 +173,7 @@ export function StoreEditor({ store, isService, onSaved }) {
   const surveyUrl = typeof window !== "undefined" ? `${window.location.origin}/s/${form.id}` : `/s/${form.id}`;
   const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(surveyUrl)}`;
 
-  const tabs = [["basic", "基本情報"], ["texts", "画面の文言"], ["questions", "アンケート"], ["hints", "特徴ワード"], ["qr", "QR・URL"]];
+  const tabs = [["basic", "基本情報"], ["texts", "画面の文言"], ["questions", "アンケート"], ["ai", "🤖 AI設定"], ["hints", "特徴ワード"], ["qr", "QR・URL"]];
 
   return (
     <div>
@@ -202,6 +206,15 @@ export function StoreEditor({ store, isService, onSaved }) {
             <label style={lS}>Google口コミURL</label>
             <input value={form.mapsUrl || ""} onChange={(e) => upd("mapsUrl", e.target.value)} placeholder="https://..." style={iS} />
             <div style={{ fontSize: 12, color: C.l, marginTop: 4 }}>空欄の場合は店名でのGoogle検索が開きます</div>
+          </div>
+          <div style={{ marginBottom: 18 }}>
+            <label style={lS}>ホットペッパー レビューURL（任意）</label>
+            <input value={form.hotpepperUrl || ""} onChange={(e) => upd("hotpepperUrl", e.target.value)} placeholder="https://beauty.hotpepper.jp/..." style={iS} />
+          </div>
+          <div style={{ marginBottom: 18 }}>
+            <label style={lS}>トリップアドバイザー レビューURL（任意）</label>
+            <input value={form.tripadvisorUrl || ""} onChange={(e) => upd("tripadvisorUrl", e.target.value)} placeholder="https://www.tripadvisor.jp/..." style={iS} />
+            <div style={{ fontSize: 12, color: C.l, marginTop: 4 }}>入力すると、お客様の完了画面に「こちらにも投稿する」ボタンが表示されます。</div>
           </div>
           <div style={{ marginBottom: 18 }}>
             <label style={lS}>MEO対策キーワード（カンマ区切り）</label>
@@ -255,6 +268,65 @@ export function StoreEditor({ store, isService, onSaved }) {
             <span style={{ fontSize: 13, color: C.P }}>💡 保存すると即座に全てのお客様のアンケートへ反映されます。全問回答必須です。</span>
           </div>
           <QEd qs={form.qs || []} setQs={(qs) => upd("qs", qs)} />
+        </div>
+      )}
+
+      {tab === "ai" && (
+        <div>
+          <div style={{ marginBottom: 20 }}>
+            <label style={lS}>口コミ生成に使用するAI</label>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {[["claude", "Claude（標準・日本語が自然）"], ["openai", "ChatGPT（OpenAI）"], ["gemini", "Gemini（Google・低コスト）"]].map(([v, l]) => (
+                <button key={v} onClick={() => upd("aiProvider", v)} style={{
+                  border: `2px solid ${(form.aiProvider || "claude") === v ? C.P : C.b}`,
+                  borderRadius: 12, padding: "12px 16px", fontFamily: F, fontSize: 14, cursor: "pointer",
+                  background: (form.aiProvider || "claude") === v ? C.pLight : "#fff",
+                  color: (form.aiProvider || "claude") === v ? C.P : C.t,
+                  fontWeight: (form.aiProvider || "claude") === v ? 700 : 400, textAlign: "left",
+                }}>{l}</button>
+              ))}
+            </div>
+            <div style={{ fontSize: 12, color: C.l, marginTop: 6, lineHeight: 1.6 }}>※ 選んだAIのAPIキーがサーバー（Vercelの環境変数）に設定されている必要があります。ChatGPTは OPENAI_API_KEY、Geminiは GEMINI_API_KEY。未設定のAIを選ぶと生成時にエラーになります。</div>
+          </div>
+
+          <div style={{ marginBottom: 20 }}>
+            <label style={lS}>文字数の目安（最小〜最大）</label>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <input type="number" value={form.lenMin ?? 100} onChange={(e) => upd("lenMin", e.target.value)} style={{ ...iS, width: 110 }} />
+              <span style={{ color: C.m }}>〜</span>
+              <input type="number" value={form.lenMax ?? 330} onChange={(e) => upd("lenMax", e.target.value)} style={{ ...iS, width: 110 }} />
+              <span style={{ fontSize: 13, color: C.m }}>文字</span>
+            </div>
+            <div style={{ fontSize: 12, color: C.l, marginTop: 6 }}>この範囲の中で、生成のたびに長さがランダムに変わります（口コミが似ないための仕組み）。</div>
+          </div>
+
+          <div style={{ marginBottom: 20 }}>
+            <label style={lS}>口コミの口調サンプル（任意）</label>
+            <div style={{ background: C.pLight, borderRadius: 12, padding: "10px 14px", marginBottom: 10 }}>
+              <span style={{ fontSize: 13, color: C.P, lineHeight: 1.6 }}>💡 AIが生成のたびにこの中からランダムに1つ選んで文体にします。空の場合は標準の5種類が使われます。例：「常連っぽい親しみのある口調」「初来店の驚きが伝わる口調」</span>
+            </div>
+            {(form.tones || []).map((t, i) => (
+              <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                <input value={t} onChange={(e) => upd("tones", form.tones.map((x, xi) => (xi === i ? e.target.value : x)))} placeholder="口調を入力してください" style={{ ...iS, flex: 1 }} />
+                <button onClick={() => upd("tones", form.tones.filter((_, xi) => xi !== i))} style={{ background: "none", border: "1px solid #F4C7C3", borderRadius: 8, padding: "0 12px", cursor: "pointer", color: C.R, fontFamily: F }}>削除</button>
+              </div>
+            ))}
+            <button onClick={() => upd("tones", [...(form.tones || []), ""])} style={{ background: C.pLight, border: `2px dashed ${C.P}`, borderRadius: 12, padding: "10px", cursor: "pointer", color: C.P, fontFamily: F, fontSize: 14, fontWeight: 700, width: "100%" }}>＋ 口調を追加</button>
+          </div>
+
+          <div style={{ marginBottom: 8 }}>
+            <label style={lS}>ランダム追加プロンプト（任意・生成ごとに1つ抽選）</label>
+            <div style={{ background: C.pLight, borderRadius: 12, padding: "10px 14px", marginBottom: 10 }}>
+              <span style={{ fontSize: 13, color: C.P, lineHeight: 1.6 }}>💡 生成のたびに、この中から1つがランダムに選ばれてAIへの指示に加わります。例：「季節の話題にひとこと触れる」「駐車場のことに触れてもよい」</span>
+            </div>
+            {(form.randPrompts || []).map((t, i) => (
+              <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                <input value={t} onChange={(e) => upd("randPrompts", form.randPrompts.map((x, xi) => (xi === i ? e.target.value : x)))} placeholder="追加の指示を入力してください" style={{ ...iS, flex: 1 }} />
+                <button onClick={() => upd("randPrompts", form.randPrompts.filter((_, xi) => xi !== i))} style={{ background: "none", border: "1px solid #F4C7C3", borderRadius: 8, padding: "0 12px", cursor: "pointer", color: C.R, fontFamily: F }}>削除</button>
+              </div>
+            ))}
+            <button onClick={() => upd("randPrompts", [...(form.randPrompts || []), ""])} style={{ background: C.pLight, border: `2px dashed ${C.P}`, borderRadius: 12, padding: "10px", cursor: "pointer", color: C.P, fontFamily: F, fontSize: 14, fontWeight: 700, width: "100%" }}>＋ プロンプトを追加</button>
+          </div>
         </div>
       )}
 
@@ -375,6 +447,352 @@ export function ResponsesViewer({ store }) {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+// ── ダッシュボード（自前データの統計） ─────────────────
+export function StatsView({ store }) {
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+
+  const load = async () => {
+    setErr("");
+    try {
+      const d = await api(`/api/responses?storeId=${encodeURIComponent(store.id)}`);
+      setList(d.responses || []);
+    } catch (e) { setErr(e.message); }
+  };
+  useEffect(() => { load(); }, []);
+
+  if (err) return <div style={{ color: C.R, fontSize: 14 }}>{err}</div>;
+  if (!list) return <div style={{ color: C.m, fontSize: 14 }}>読み込み中...</div>;
+
+  const now = new Date();
+  const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    days.push({ key: dayKey(d), label: `${d.getMonth() + 1}/${d.getDate()}`, count: 0 });
+  }
+  const dayMap = {};
+  days.forEach((d) => (dayMap[d.key] = d));
+  let c7 = 0, c30 = 0, cToday = 0;
+  const todayKey = dayKey(now);
+  const t7 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime();
+  const t30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime();
+  list.forEach((r) => {
+    const d = new Date(r.at);
+    const k = dayKey(d);
+    if (dayMap[k]) dayMap[k].count++;
+    const t = d.getTime();
+    if (t >= t30) c30++;
+    if (t >= t7) c7++;
+    if (k === todayKey) cToday++;
+  });
+  const maxDay = Math.max(1, ...days.map((d) => d.count));
+
+  // 質問ごとの集計
+  const qs = store.qs || [];
+  const starQs = qs.filter((q) => q.type === "stars");
+  const choiceQs = qs.filter((q) => q.type === "radio" || q.type === "check");
+  const starStats = starQs.map((q) => {
+    let sum = 0, n = 0;
+    const dist = [0, 0, 0, 0, 0];
+    list.forEach((r) => {
+      const v = Number(r.answers?.[q.id]);
+      if (v >= 1 && v <= 5) { sum += v; n++; dist[v - 1]++; }
+    });
+    return { q, avg: n ? (sum / n) : 0, n, dist };
+  });
+  const choiceStats = choiceQs.map((q) => {
+    const counts = {};
+    (q.opts || []).forEach((o) => (counts[o] = 0));
+    let n = 0;
+    list.forEach((r) => {
+      const v = r.answers?.[q.id];
+      const arr = Array.isArray(v) ? v : v ? [v] : [];
+      if (arr.length) n++;
+      arr.forEach((x) => {
+        const base = typeof x === "string" && x.includes("：") ? x.split("：")[0] : x;
+        if (counts[base] !== undefined) counts[base]++;
+        else if (counts["その他"] !== undefined && typeof base === "string" && base.startsWith("その他")) counts["その他"]++;
+      });
+    });
+    return { q, counts, n };
+  });
+
+  const card = { flex: 1, minWidth: 130, background: "#FAFBFC", border: `1px solid ${C.b}`, borderRadius: 14, padding: "14px 16px" };
+  const num = { fontSize: 26, fontWeight: 900, color: C.t };
+  const lbl = { fontSize: 12, color: C.l, marginBottom: 4 };
+
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <span style={{ fontSize: 14, fontWeight: 800, color: C.t }}>📈 アンケート・口コミ生成の状況</span>
+        <button onClick={load} style={{ background: "none", border: `1px solid ${C.b}`, borderRadius: 10, padding: "6px 12px", cursor: "pointer", color: C.m, fontFamily: F, fontSize: 13 }}>🔄 更新</button>
+      </div>
+
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
+        <div style={card}><div style={lbl}>累計回答数</div><div style={num}>{list.length}<span style={{ fontSize: 13, fontWeight: 400, color: C.l }}> 件</span></div></div>
+        <div style={card}><div style={lbl}>直近30日</div><div style={num}>{c30}<span style={{ fontSize: 13, fontWeight: 400, color: C.l }}> 件</span></div></div>
+        <div style={card}><div style={lbl}>直近7日</div><div style={num}>{c7}<span style={{ fontSize: 13, fontWeight: 400, color: C.l }}> 件</span></div></div>
+        <div style={card}><div style={lbl}>今日</div><div style={num}>{cToday}<span style={{ fontSize: 13, fontWeight: 400, color: C.l }}> 件</span></div></div>
+      </div>
+
+      <div style={{ background: "#FAFBFC", border: `1px solid ${C.b}`, borderRadius: 14, padding: "16px", marginBottom: 18 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: C.t, marginBottom: 12 }}>回答数の推移（直近30日）</div>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 90 }}>
+          {days.map((d) => (
+            <div key={d.key} title={`${d.label}：${d.count}件`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+              <div style={{ width: "100%", height: Math.max(2, (d.count / maxDay) * 80), background: d.count ? C.P : C.b, borderRadius: 3, transition: "height 0.3s" }} />
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 6 }}>
+          <span style={{ fontSize: 11, color: C.l }}>{days[0].label}</span>
+          <span style={{ fontSize: 11, color: C.l }}>{days[14].label}</span>
+          <span style={{ fontSize: 11, color: C.l }}>{days[29].label}</span>
+        </div>
+      </div>
+
+      {starStats.map(({ q, avg, n, dist }) => (
+        <div key={q.id} style={{ background: "#FAFBFC", border: `1px solid ${C.b}`, borderRadius: 14, padding: "16px", marginBottom: 14 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: C.t, marginBottom: 10 }}>{q.text}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <span style={{ fontSize: 30, fontWeight: 900, color: C.t }}>{n ? avg.toFixed(1) : "-"}</span>
+            <span style={{ fontSize: 20 }}>⭐</span>
+            <span style={{ fontSize: 12, color: C.l }}>（{n}件の回答）</span>
+          </div>
+          {[5, 4, 3, 2, 1].map((s) => (
+            <div key={s} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+              <span style={{ fontSize: 12, color: C.m, width: 28 }}>{s}⭐</span>
+              <div style={{ flex: 1, height: 10, background: C.b, borderRadius: 5, overflow: "hidden" }}>
+                <div style={{ height: "100%", width: `${n ? (dist[s - 1] / n) * 100 : 0}%`, background: s >= 4 ? C.G : s === 3 ? C.Y : C.R, borderRadius: 5 }} />
+              </div>
+              <span style={{ fontSize: 12, color: C.m, width: 40, textAlign: "right" }}>{dist[s - 1]}件</span>
+            </div>
+          ))}
+        </div>
+      ))}
+
+      {choiceStats.map(({ q, counts, n }) => {
+        const maxC = Math.max(1, ...Object.values(counts));
+        return (
+          <div key={q.id} style={{ background: "#FAFBFC", border: `1px solid ${C.b}`, borderRadius: 14, padding: "16px", marginBottom: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: C.t, marginBottom: 10 }}>{q.text} <span style={{ fontWeight: 400, color: C.l, fontSize: 12 }}>（{n}件）</span></div>
+            {Object.entries(counts).map(([o, c]) => (
+              <div key={o} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
+                <span style={{ fontSize: 12, color: C.m, width: "38%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={o}>{o}</span>
+                <div style={{ flex: 1, height: 10, background: C.b, borderRadius: 5, overflow: "hidden" }}>
+                  <div style={{ height: "100%", width: `${(c / maxC) * 100}%`, background: C.P, borderRadius: 5 }} />
+                </div>
+                <span style={{ fontSize: 12, color: C.m, width: 40, textAlign: "right" }}>{c}件</span>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+
+      {!list.length && <div style={{ color: C.l, fontSize: 14, textAlign: "center", padding: "20px 0" }}>まだ回答がありません。回答が集まると、ここに統計が表示されます。</div>}
+    </div>
+  );
+}
+
+// ── クーポン管理 ─────────────────────────────────
+export function CouponsView({ store }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState("");
+  const [nf, setNf] = useState({ name: "", desc: "", validDays: 30 });
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [checkResult, setCheckResult] = useState(null);
+
+  const load = async () => {
+    setErr("");
+    try {
+      const d = await api(`/api/coupons?storeId=${encodeURIComponent(store.id)}&view=admin`);
+      setData(d);
+    } catch (e) { setErr(e.message); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const create = async () => {
+    if (!nf.name) return;
+    setBusy(true); setErr("");
+    try {
+      await api("/api/coupons", { method: "POST", body: { storeId: store.id, action: "create", ...nf } });
+      setNf({ name: "", desc: "", validDays: 30 });
+      await load();
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  const toggle = async (c) => {
+    try { await api("/api/coupons", { method: "PATCH", body: { storeId: store.id, action: "toggle", couponId: c.id } }); await load(); } catch (e) { setErr(e.message); }
+  };
+  const del = async (c) => {
+    if (!confirm(`「${c.name}」を削除しますか？発行済みのクーポンも無効になります。`)) return;
+    try { await api("/api/coupons", { method: "PATCH", body: { storeId: store.id, action: "delete", couponId: c.id } }); await load(); } catch (e) { setErr(e.message); }
+  };
+  const check = async (action) => {
+    if (!code.trim()) return;
+    setBusy(true); setErr(""); setCheckResult(null);
+    try {
+      const d = await api("/api/coupons", { method: "PATCH", body: { storeId: store.id, action, code } });
+      if (action === "use") { setCheckResult({ status: "consumed", name: d.name }); await load(); }
+      else setCheckResult(d);
+    } catch (e) { setCheckResult({ status: "error", message: e.message }); }
+    setBusy(false);
+  };
+
+  const fmtDate = (s) => {
+    if (!s) return "-";
+    const d = new Date(s);
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  if (err && !data) return <div style={{ color: C.R, fontSize: 14 }}>{err}</div>;
+  if (!data) return <div style={{ color: C.m, fontSize: 14 }}>読み込み中...</div>;
+
+  const statusLabel = (r) => {
+    if (r.usedAt) return <span style={{ color: C.l, fontSize: 12 }}>使用済み（{fmtDate(r.usedAt)}）</span>;
+    if (r.expiresAt && new Date(r.expiresAt).getTime() < Date.now()) return <span style={{ color: C.R, fontSize: 12 }}>期限切れ</span>;
+    return <span style={{ color: C.G, fontSize: 12, fontWeight: 700 }}>有効</span>;
+  };
+
+  return (
+    <div>
+      {err && <div style={{ color: C.R, fontSize: 14, marginBottom: 10 }}>{err}</div>}
+
+      <div style={{ background: "#FFF8E1", border: "1px solid #F0D264", borderRadius: 14, padding: 16, marginBottom: 18 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: "#854D0E", marginBottom: 10 }}>🔍 クーポンコード確認（お客様が提示した画面のコードを入力）</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="例：A3F7K2" maxLength={6}
+            style={{ ...iS, flex: 1, fontSize: 18, letterSpacing: "0.2em", fontWeight: 700, textTransform: "uppercase" }} />
+          <button onClick={() => check("check")} disabled={busy} style={{ background: C.pLight, color: C.P, border: "none", borderRadius: 12, padding: "0 18px", cursor: "pointer", fontFamily: F, fontWeight: 700, fontSize: 14 }}>確認</button>
+          <button onClick={() => check("use")} disabled={busy} style={{ background: C.G, color: "#fff", border: "none", borderRadius: 12, padding: "0 18px", cursor: "pointer", fontFamily: F, fontWeight: 700, fontSize: 14 }}>使用済みにする</button>
+        </div>
+        {checkResult && (
+          <div style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6 }}>
+            {checkResult.status === "valid" && <span style={{ color: C.G, fontWeight: 700 }}>✅ 有効です：「{checkResult.name}」（期限 {fmtDate(checkResult.expiresAt)}）</span>}
+            {checkResult.status === "used" && <span style={{ color: C.l }}>このコードは使用済みです（{fmtDate(checkResult.usedAt)}）</span>}
+            {checkResult.status === "expired" && <span style={{ color: C.R }}>このコードは期限切れです</span>}
+            {checkResult.status === "consumed" && <span style={{ color: C.G, fontWeight: 700 }}>✅ 「{checkResult.name}」を使用済みにしました</span>}
+            {checkResult.status === "error" && <span style={{ color: C.R }}>{checkResult.message}</span>}
+          </div>
+        )}
+      </div>
+
+      <div style={{ background: "#FAFBFC", border: `1px solid ${C.b}`, borderRadius: 14, padding: 16, marginBottom: 18 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: C.t, marginBottom: 12 }}>➕ 新しいクーポンを作成</div>
+        <div style={{ marginBottom: 10 }}>
+          <label style={lS}>クーポン名</label>
+          <input value={nf.name} onChange={(e) => setNf((p) => ({ ...p, name: e.target.value }))} placeholder="例：次回2000円引きクーポン" style={iS} />
+        </div>
+        <div style={{ marginBottom: 10 }}>
+          <label style={lS}>説明（任意）</label>
+          <input value={nf.desc} onChange={(e) => setNf((p) => ({ ...p, desc: e.target.value }))} placeholder="例：次回の貸切利用時に2,000円引き" style={iS} />
+        </div>
+        <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
+          <label style={{ ...lS, marginBottom: 0 }}>有効期限：発行から</label>
+          <input type="number" value={nf.validDays} onChange={(e) => setNf((p) => ({ ...p, validDays: e.target.value }))} style={{ ...iS, width: 90 }} />
+          <span style={{ fontSize: 13, color: C.m }}>日間</span>
+        </div>
+        <PBtn onClick={create} disabled={busy || !nf.name}>クーポンを作成する</PBtn>
+        <div style={{ fontSize: 12, color: C.l, marginTop: 8, lineHeight: 1.6 }}>💡 有効なクーポンがあると、口コミ完了画面に「クーポンを受け取る」が表示されます。複数ある場合は一番古い有効なクーポンが発行されます。</div>
+      </div>
+
+      <div style={{ fontSize: 14, fontWeight: 800, color: C.t, marginBottom: 10 }}>クーポン一覧（{data.coupons.length}件）</div>
+      {!data.coupons.length && <div style={{ color: C.l, fontSize: 14, marginBottom: 16 }}>まだクーポンがありません</div>}
+      {data.coupons.map((c) => (
+        <div key={c.id} style={{ border: `1px solid ${C.b}`, borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: c.active ? C.t : C.l }}>{c.name} {!c.active && <span style={{ fontSize: 11, color: C.l }}>（停止中）</span>}</div>
+            <div style={{ fontSize: 12, color: C.l }}>発行から{c.validDays}日間有効{c.desc ? ` ／ ${c.desc}` : ""}</div>
+          </div>
+          <button onClick={() => toggle(c)} style={{ background: "none", border: `1px solid ${C.b}`, borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: C.m, fontFamily: F, fontSize: 12 }}>{c.active ? "停止" : "再開"}</button>
+          <button onClick={() => del(c)} style={{ background: "none", border: "1px solid #F4C7C3", borderRadius: 8, padding: "6px 10px", cursor: "pointer", color: C.R, fontFamily: F, fontSize: 12 }}>削除</button>
+        </div>
+      ))}
+
+      <GachaSettings store={store} coupons={data.coupons} />
+
+      <div style={{ fontSize: 14, fontWeight: 800, color: C.t, margin: "18px 0 10px" }}>発行済み（{data.issued.length}件）</div>
+      {!data.issued.length && <div style={{ color: C.l, fontSize: 14 }}>まだ発行されていません</div>}
+      {data.issued.map((r) => (
+        <div key={r.id} style={{ border: `1px solid ${C.b}`, borderRadius: 12, padding: "10px 14px", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontFamily: "monospace", fontSize: 15, fontWeight: 800, letterSpacing: "0.15em", color: C.t }}>{r.code}</span>
+          <span style={{ flex: 1, fontSize: 13, color: C.m, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</span>
+          <span style={{ fontSize: 12, color: C.l }}>期限 {fmtDate(r.expiresAt)}</span>
+          {statusLabel(r)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── 抽選ガチャ設定 ─────────────────────────────
+function GachaSettings({ store, coupons }) {
+  const init = store.gacha && typeof store.gacha === "object" ? store.gacha : { enabled: false, prizes: [] };
+  const [enabled, setEnabled] = useState(!!init.enabled);
+  const [prizes, setPrizes] = useState(Array.isArray(init.prizes) ? init.prizes : []);
+  const [saving, setSaving] = useState(false);
+  const [ok, setOk] = useState(false);
+  const [err, setErr] = useState("");
+
+  const total = prizes.reduce((s, p) => s + (Number(p.rate) || 0), 0);
+  const upd = (i, patch) => setPrizes(prizes.map((p, x) => (x === i ? { ...p, ...patch } : p)));
+
+  const save = async () => {
+    if (enabled && total !== 100) { setErr("当選率の合計を100%にしてください（現在" + total + "%）"); return; }
+    setSaving(true); setErr(""); setOk(false);
+    try {
+      await api("/api/store", { method: "PUT", body: { id: store.id, gacha: { enabled, prizes } } });
+      setOk(true);
+      setTimeout(() => setOk(false), 2500);
+    } catch (e) { setErr(e.message); }
+    setSaving(false);
+  };
+
+  return (
+    <div style={{ background: "#F5F0FF", border: "1px solid #C9B8F0", borderRadius: 14, padding: 16, margin: "18px 0" }}>
+      <div style={{ fontSize: 13, fontWeight: 800, color: "#5B3FA6", marginBottom: 8 }}>🎰 抽選ガチャ設定</div>
+      <div style={{ fontSize: 12, color: "#5B3FA6", lineHeight: 1.6, marginBottom: 12 }}>
+        有効にすると、口コミ完了画面が「クーポンを受け取る」ではなく「ガチャに挑戦」になります。当たった賞品に応じてクーポンが自動発行されます（同じ端末では1回だけ）。
+      </div>
+      <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, fontSize: 14, fontWeight: 700, color: C.t, cursor: "pointer" }}>
+        <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+        ガチャを有効にする
+      </label>
+
+      {prizes.map((p, i) => (
+        <div key={i} style={{ background: "#fff", border: `1px solid ${C.b}`, borderRadius: 12, padding: 12, marginBottom: 8 }}>
+          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+            <input value={p.name || ""} onChange={(e) => upd(i, { name: e.target.value })} placeholder="賞品名（例：スパークリング1杯無料）" style={{ ...iS, flex: 1 }} />
+            <button onClick={() => setPrizes(prizes.filter((_, x) => x !== i))} style={{ background: "none", border: "1px solid #F4C7C3", borderRadius: 8, padding: "0 12px", cursor: "pointer", color: C.R, fontFamily: F }}>削除</button>
+          </div>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <label style={{ fontSize: 13, color: C.m, display: "flex", alignItems: "center", gap: 6 }}>
+              当選率
+              <input type="number" min="0" max="100" value={p.rate ?? 0} onChange={(e) => upd(i, { rate: Number(e.target.value) })} style={{ ...iS, width: 80 }} />
+              %
+            </label>
+            <select value={p.couponId || ""} onChange={(e) => upd(i, { couponId: e.target.value })} style={{ ...iS, flex: 1, minWidth: 180 }}>
+              <option value="">はずれ（クーポンなし）</option>
+              {coupons.filter((c) => c.active).map((c) => (
+                <option key={c.id} value={c.id}>当たり → {c.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      ))}
+      <button onClick={() => setPrizes([...prizes, { name: "", rate: 0, couponId: "" }])} style={{ background: "#fff", border: "2px dashed #8B6FD8", borderRadius: 12, padding: "10px", cursor: "pointer", color: "#5B3FA6", fontFamily: F, fontSize: 14, fontWeight: 700, width: "100%", marginBottom: 10 }}>＋ 賞品を追加</button>
+
+      <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 10, color: total === 100 ? C.G : C.R }}>
+        当選率の合計: {total}% / 100%{total !== 100 ? "（100%にしてください）" : " ✅"}
+      </div>
+      {err && <div style={{ color: C.R, fontSize: 13, marginBottom: 8 }}>{err}</div>}
+      <PBtn onClick={save} disabled={saving} color={ok ? C.G : "#7C5CD6"}>{saving ? "保存中..." : ok ? "✅ 保存しました" : "🎰 ガチャ設定を保存"}</PBtn>
     </div>
   );
 }

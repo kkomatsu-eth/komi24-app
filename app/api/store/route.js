@@ -7,7 +7,7 @@ export async function GET(req) {
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return Response.json({ error: "id が必要です" }, { status: 400 });
     const rows = await sb(
-      `stores?id=eq.${encodeURIComponent(id)}&select=id,name,desc_text,maps_url,keywords,note,line_url,line_keyword,logo,welcome_title,welcome_tip,qs,hints,active,created_at`
+      `stores?id=eq.${encodeURIComponent(id)}&select=id,name,desc_text,maps_url,hotpepper_url,tripadvisor_url,keywords,note,line_url,line_keyword,logo,welcome_title,welcome_tip,qs,hints,tones,rand_prompts,len_min,len_max,ai_provider,gacha,active,created_at`
     );
     const st = rows?.[0];
     if (!st || st.active === false) return Response.json({ error: "店舗が見つかりません" }, { status: 404 });

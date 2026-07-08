@@ -1,12 +1,12 @@
 "use client";
 import { useState, useEffect } from "react";
 import { C, F, Box, getAuth, setAuth, api } from "../../components/ui";
-import { StoreEditor, ResponsesViewer } from "../../components/editor";
+import { StoreEditor, ResponsesViewer, StatsView, CouponsView } from "../../components/editor";
 
 export default function Dashboard() {
   const [auth, setA] = useState(undefined);
   const [store, setStore] = useState(null);
-  const [tab, setTab] = useState("edit"); // edit | responses
+  const [tab, setTab] = useState("stats"); // edit | responses
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export default function Dashboard() {
       </div>
       <div style={{ padding: "20px", maxWidth: 640, margin: "0 auto" }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          {[["edit", "⚙️ 店舗設定"], ["responses", "📊 アンケート結果"]].map(([k, l]) => (
+          {[["stats", "📈 ダッシュボード"], ["edit", "⚙️ 店舗設定"], ["coupons", "🎟 クーポン"], ["responses", "📊 アンケート結果"]].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} style={{
               flex: 1, padding: "12px", borderRadius: 12, fontFamily: F, fontSize: 14, fontWeight: 700, cursor: "pointer",
               border: `2px solid ${tab === k ? C.P : C.b}`,
@@ -44,7 +44,9 @@ export default function Dashboard() {
         {!store && !err && <div style={{ color: C.m, fontSize: 14 }}>読み込み中...</div>}
         {store && (
           <Box>
+            {tab === "stats" && <StatsView store={store} />}
             {tab === "edit" && <StoreEditor store={store} isService={false} onSaved={(s) => setStore(s)} />}
+            {tab === "coupons" && <CouponsView store={store} />}
             {tab === "responses" && <ResponsesViewer store={store} />}
           </Box>
         )}

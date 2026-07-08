@@ -27,11 +27,14 @@ function buildPrompt(store, answers) {
   }).filter(Boolean);
 
   // 文章の型（長さ×話題の数）をランダムに決める：たまった口コミが似ないための核
+  const LMIN = Math.max(50, Number(store.lenMin) || 100);
+  const LMAX = Math.max(LMIN + 40, Number(store.lenMax) || 330);
+  const seg = Math.round((LMAX - LMIN) / 4);
   const arch = pick([
-    { len: "100〜140字", n: 1, form: "短めの感想。全部に触れず、いちばん印象的だった1点を中心に書く。" },
-    { len: "140〜190字", n: 2, form: "やや短めの感想。2〜4文程度。" },
-    { len: "190〜250字", n: 3, form: "ふつうの長さの感想。" },
-    { len: "250〜330字", n: 3, form: "ややしっかりめの感想。体験の流れがすこし伝わる程度。" },
+    { len: `${LMIN}〜${LMIN + seg}字`, n: 1, form: "短めの感想。全部に触れず、いちばん印象的だった1点を中心に書く。" },
+    { len: `${LMIN + seg}〜${LMIN + seg * 2}字`, n: 2, form: "やや短めの感想。2〜4文程度。" },
+    { len: `${LMIN + seg * 2}〜${LMIN + seg * 3}字`, n: 3, form: "ふつうの長さの感想。" },
+    { len: `${LMIN + seg * 3}〜${LMAX}字`, n: 3, form: "ややしっかりめの感想。体験の流れがすこし伝わる程度。" },
   ]);
 
   // 今回スポットを当てる回答（毎回ランダムに選ぶ→話題の重複を防ぐ）
@@ -50,13 +53,17 @@ function buildPrompt(store, answers) {
   pool = [...new Set(pool)];
   const hintWord = pool.length && Math.random() < 0.6 ? pick(pool) : "";
 
-  const tone = pick([
+  const defaultTones = [
     "です・ます調のていねいな文体",
     "です・ます調だが、ところどころ砕けた言い回しが混じる文体",
     "常体（〜だ・〜だった）中心の淡々とした文体",
     "感嘆符をたまに使う、テンションがすこし高めの文体",
-    "体言止めや短い文を多用する、サウナ好きの投稿らしい文体",
-  ]);
+    "体言止めや短い文を多用する、常連の投稿らしい文体",
+  ];
+  const storeTones = (store.tones || []).filter((t) => t && String(t).trim());
+  const tone = pick(storeTones.length ? storeTones : defaultTones);
+  const randPool = (store.randPrompts || []).filter((t) => t && String(t).trim());
+  const extraPrompt = randPool.length ? pick(randPool) : "";
   const flavor = pick([
     "書き出しは体験の中身からいきなり入る",
     "書き出しは結論・総評から",
@@ -83,7 +90,7 @@ function buildPrompt(store, answers) {
 - 文体: ${tone}
 - ${flavor}
 - 長さ: ${arch.len}。${arch.form}
-- どの型でも必ず100文字以上にする（100文字未満は不可）。
+- どの型でも必ず${LMIN}文字以上にする（${LMIN}文字未満は不可）。
 - 下の「今回スポットを当てる回答」を中心に書く。それ以外の回答には無理に触れない（触れなくてよい）。
 
 ## キーワード（最低限のMEO・AIO対策）
@@ -100,7 +107,10 @@ ${featLines}
 ${allLines}
 
 ## 評価の扱い
-- 星の数は数字のまま書かず、満足度が伝わる言い方に変える。低い評価の項目には触れない。
+- 星の数は数字のまま書かず、満足度が伝わる言い方に変える。低い評価の項目には触れない。${extraPrompt ? `
+
+## この店からの追加の指示（今回の生成で守る）
+${extraPrompt}` : ""}
 
 口コミ本文のみを出力（前置き・引用符・タイトル不要）。`;
 }
@@ -126,10 +136,158 @@ function Generating() {
 }
 
 // ── 完了・結果画面 ───────────────────────────
-function Result({ store, text, onRegen, onRestart, onEdited }) {
+function GoogleGuide() {
+  return (
+    <div style={{ background: "#fff", border: `1px solid ${C.b}`, borderRadius: 16, padding: "16px", marginBottom: 20 }}>
+      <div style={{ fontSize: 14, fontWeight: 800, color: C.t, marginBottom: 10 }}>📱 Googleマップでの投稿手順</div>
+      <div style={{ border: `1px solid ${C.b}`, borderRadius: 12, padding: "14px", background: "#FAFBFC" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <span style={{ background: C.R, color: "#fff", borderRadius: 10, fontSize: 11, fontWeight: 800, padding: "2px 8px", flexShrink: 0 }}>1</span>
+          <span style={{ fontSize: 13, color: C.t, fontWeight: 700 }}>星を選択</span>
+          <span style={{ fontSize: 18, letterSpacing: 2 }}>☆☆☆☆☆</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 10 }}>
+          <span style={{ background: C.R, color: "#fff", borderRadius: 10, fontSize: 11, fontWeight: 800, padding: "2px 8px", flexShrink: 0 }}>2</span>
+          <div style={{ flex: 1 }}>
+            <span style={{ fontSize: 13, color: C.t, fontWeight: 700 }}>コピーした口コミを貼り付け</span>
+            <div style={{ border: `1px dashed ${C.b}`, borderRadius: 8, padding: "8px 10px", fontSize: 12, color: C.l, marginTop: 4 }}>長押し → ペースト</div>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <span style={{ background: C.R, color: "#fff", borderRadius: 10, fontSize: 11, fontWeight: 800, padding: "2px 8px", flexShrink: 0 }}>3</span>
+          <span style={{ fontSize: 13, color: C.t, fontWeight: 700 }}>写真があれば添付</span>
+          <span style={{ fontSize: 12, color: C.l }}>（任意）</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ background: C.R, color: "#fff", borderRadius: 10, fontSize: 11, fontWeight: 800, padding: "2px 8px", flexShrink: 0 }}>4</span>
+          <span style={{ fontSize: 13, color: C.t, fontWeight: 700 }}>「投稿」ボタンを押して完了</span>
+          <span style={{ marginLeft: "auto", background: C.P, color: "#fff", borderRadius: 8, fontSize: 12, fontWeight: 700, padding: "4px 14px" }}>投稿</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function GachaBox({ store, coupons }) {
+  const [state, setState] = useState("idle"); // idle | spinning | done
+  const [result, setResult] = useState(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("komi24_gacha_" + store.id);
+      if (saved) { setResult(JSON.parse(saved)); setState("done"); }
+    } catch (e) {}
+  }, [store.id]);
+
+  const spin = async () => {
+    setState("spinning"); setErr("");
+    const started = Date.now();
+    try {
+      const r = await fetch("/api/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: store.id, action: "gacha" }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d?.error || "抽選に失敗しました");
+      const wait = Math.max(0, 2000 - (Date.now() - started));
+      setTimeout(() => {
+        setResult(d);
+        setState("done");
+        try { localStorage.setItem("komi24_gacha_" + store.id, JSON.stringify(d)); } catch (e) {}
+      }, wait);
+    } catch (e) {
+      setErr(e.message);
+      setState("idle");
+    }
+  };
+
+  return (
+    <div style={{ background: "#F5F0FF", border: "1px solid #C9B8F0", borderRadius: 16, padding: "18px", marginBottom: 20, textAlign: "center" }}>
+      <style>{`@keyframes gachaShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-10deg)}80%{transform:rotate(8deg)}}`}</style>
+      <div style={{ fontWeight: 800, color: "#5B3FA6", fontSize: 15, marginBottom: 6 }}>🎰 口コミ投稿でガチャに挑戦！</div>
+      {state !== "done" && (
+        <div>
+          <div style={{ fontSize: 13, color: "#5B3FA6", lineHeight: 1.7, marginBottom: 12 }}>投稿が終わったら、下のガチャを回してください。当たりが出たらその場でクーポンをプレゼント！</div>
+          <div style={{ fontSize: 64, marginBottom: 12, display: "inline-block", animation: state === "spinning" ? "gachaShake 0.4s ease-in-out infinite" : "none" }}>🎰</div>
+          {err && <div style={{ color: C.R, fontSize: 13, marginBottom: 8 }}>{err}</div>}
+          <button onClick={spin} disabled={state === "spinning"} style={{
+            background: state === "spinning" ? "#B7A5E8" : "#7C5CD6", color: "#fff", border: "none", borderRadius: 14,
+            padding: "15px 24px", fontSize: 16, fontFamily: F, fontWeight: 800, cursor: "pointer", width: "100%",
+            boxShadow: "0 4px 14px rgba(124,92,214,0.35)",
+          }}>
+            {state === "spinning" ? "抽選中..." : "🎲 ガチャを回す"}
+          </button>
+        </div>
+      )}
+      {state === "done" && result && (
+        result.win ? (
+          <div>
+            <div style={{ fontSize: 40, marginBottom: 4 }}>🎉</div>
+            <div style={{ fontSize: 17, fontWeight: 900, color: "#5B3FA6", marginBottom: 10 }}>当たり！「{result.prizeName}」</div>
+            <CouponCard coupon={result} />
+          </div>
+        ) : (
+          <div>
+            <div style={{ fontSize: 40, marginBottom: 4 }}>😢</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: C.m, marginBottom: 4 }}>残念、{result.prizeName || "はずれ"}でした</div>
+            <div style={{ fontSize: 12, color: C.l }}>またのご来店をお待ちしています！</div>
+          </div>
+        )
+      )}
+      {state === "done" && <div style={{ fontSize: 11, color: "#8B7BB8", marginTop: 10 }}>※ おひとり様1回までの抽選です</div>}
+    </div>
+  );
+}
+
+function CouponCard({ coupon }) {
+  const fmt = (s) => {
+    const d = new Date(s);
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+  };
+  return (
+    <div style={{ background: "#fff", border: `2px dashed ${C.Y}`, borderRadius: 14, padding: "16px", textAlign: "center" }}>
+      <div style={{ fontSize: 13, color: "#854D0E", fontWeight: 700, marginBottom: 6 }}>🎁 クーポンを獲得しました！</div>
+      <div style={{ fontSize: 17, fontWeight: 800, color: C.t, marginBottom: 4 }}>{coupon.name}</div>
+      {coupon.desc ? <div style={{ fontSize: 13, color: C.m, marginBottom: 8 }}>{coupon.desc}</div> : null}
+      <div style={{ background: "#FFF8E1", borderRadius: 10, padding: "10px", margin: "8px 0" }}>
+        <div style={{ fontSize: 11, color: C.l, marginBottom: 2 }}>クーポンコード</div>
+        <div style={{ fontFamily: "monospace", fontSize: 26, fontWeight: 900, letterSpacing: "0.25em", color: C.t }}>{coupon.code}</div>
+      </div>
+      <div style={{ fontSize: 12, color: C.m }}>有効期限：{fmt(coupon.expiresAt)}</div>
+      <div style={{ fontSize: 12, color: "#854D0E", marginTop: 8, lineHeight: 1.6 }}>ご利用時に、この画面をスタッフにご提示ください。<br />スクリーンショットの保存をおすすめします。</div>
+    </div>
+  );
+}
+
+function Result({ store, text, onRegen, onRestart, onEdited, coupons }) {
   const [cp, setCp] = useState(false);
   const [kwCp, setKwCp] = useState(false);
   const [val, setVal] = useState(text);
+  const [coupon, setCoupon] = useState(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponErr, setCouponErr] = useState("");
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("komi24_coupon_" + store.id);
+      if (saved) setCoupon(JSON.parse(saved));
+    } catch (e) {}
+  }, [store.id]);
+  const getCoupon = async () => {
+    setCouponBusy(true); setCouponErr("");
+    try {
+      const r = await fetch("/api/coupons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: store.id, action: "issue" }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d?.error || "発行に失敗しました");
+      setCoupon(d);
+      try { localStorage.setItem("komi24_coupon_" + store.id, JSON.stringify(d)); } catch (e) {}
+    } catch (e) { setCouponErr(e.message); }
+    setCouponBusy(false);
+  };
   useEffect(() => { setVal(text); }, [text]);
   const go = () => {
     try { navigator.clipboard?.writeText(val); } catch (e) {}
@@ -166,7 +324,7 @@ function Result({ store, text, onRegen, onRestart, onEdited }) {
             onBlur={(e) => (e.target.style.borderColor = C.b)}
           />
           <div style={{ fontSize: 12, color: C.l, marginTop: 8, lineHeight: 1.6 }}>
-            ご自身の体験や感じたことを反映して、自由に書き換えてからご投稿ください。
+            上記はアンケート結果を元にAIが作成した文章案です。必ず内容をチェックし、ご自身の体験や感じたことを反映させたうえで、編集してからご投稿ください。
           </div>
         </Box>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: store.lineUrl ? 20 : 0 }}>
@@ -184,6 +342,22 @@ function Result({ store, text, onRegen, onRestart, onEdited }) {
             {cp ? "✅ コピーしました！Googleマップへ…" : "📋 コピーしてGoogleマップへ"}
           </button>
           <PBtn onClick={onRegen} outline color={C.m} icon="🔄">別の文章を生成する</PBtn>
+          <button onClick={() => { setVal(""); if (onEdited) onEdited(""); try { const el = document.getElementById("rvta"); if (el) el.focus(); } catch (e) {} }}
+            style={{ background: "none", border: "none", color: C.P, fontSize: 14, cursor: "pointer", fontFamily: F, padding: 4, textDecoration: "underline" }}>
+            自分で文章を考えて投稿する
+          </button>
+          {store.hotpepperUrl && (
+            <button onClick={() => { try { navigator.clipboard?.writeText(val); } catch (e) {} window.open(store.hotpepperUrl, "_blank"); }}
+              style={{ background: "#fff", color: "#E9530E", border: "2px solid #E9530E", borderRadius: 14, padding: "13px 24px", fontSize: 15, fontFamily: F, fontWeight: 700, cursor: "pointer", width: "100%" }}>
+              ホットペッパーにも投稿する
+            </button>
+          )}
+          {store.tripadvisorUrl && (
+            <button onClick={() => { try { navigator.clipboard?.writeText(val); } catch (e) {} window.open(store.tripadvisorUrl, "_blank"); }}
+              style={{ background: "#fff", color: "#00AA6C", border: "2px solid #00AA6C", borderRadius: 14, padding: "13px 24px", fontSize: 15, fontFamily: F, fontWeight: 700, cursor: "pointer", width: "100%" }}>
+              トリップアドバイザーにも投稿する
+            </button>
+          )}
         </div>
         {store.lineUrl && (
           <div style={{ background: "#E9F9EE", border: "1px solid #4EC27E", borderRadius: 16, padding: "18px 18px", marginBottom: 20 }}>
@@ -223,6 +397,30 @@ function Result({ store, text, onRegen, onRestart, onEdited }) {
             </div>
           </div>
         )}
+        <GoogleGuide />
+        {store.gacha && store.gacha.enabled && (store.gacha.prizes || []).length > 0 && (
+          <GachaBox store={store} coupons={coupons} />
+        )}
+        {!(store.gacha && store.gacha.enabled && (store.gacha.prizes || []).length > 0) && coupons && coupons.length > 0 && (
+          <div style={{ background: "#FFF8E1", border: "1px solid #F0D264", borderRadius: 16, padding: "18px", marginBottom: 20 }}>
+            {coupon ? (
+              <CouponCard coupon={coupon} />
+            ) : (
+              <div style={{ textAlign: "center" }}>
+                <div style={{ fontWeight: 800, color: "#854D0E", fontSize: 15, marginBottom: 6 }}>🎁 口コミ投稿でクーポンプレゼント</div>
+                <div style={{ fontSize: 14, color: "#854D0E", lineHeight: 1.7, marginBottom: 12 }}>「{coupons[0].name}」がもらえます。投稿が終わったら、下のボタンで受け取ってください。</div>
+                {couponErr && <div style={{ color: C.R, fontSize: 13, marginBottom: 8 }}>{couponErr}</div>}
+                <button onClick={getCoupon} disabled={couponBusy} style={{
+                  background: C.Y, color: "#5C4300", border: "none", borderRadius: 14,
+                  padding: "15px 24px", fontSize: 16, fontFamily: F, fontWeight: 800,
+                  cursor: "pointer", width: "100%", boxShadow: "0 4px 14px rgba(251,188,4,0.35)",
+                }}>
+                  {couponBusy ? "発行中..." : "🎟 クーポンを受け取る"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <div style={{ textAlign: "center" }}>
           <button onClick={onRestart} style={{ background: "none", border: "none", color: C.l, fontSize: 14, cursor: "pointer", fontFamily: F, padding: 8 }}>
             最初に戻る
@@ -244,6 +442,7 @@ export default function SurveyPage() {
   const [view, setView] = useState("survey"); // survey | gen | result
   const [gt, setGt] = useState("");
   const [rid, setRid] = useState(null);
+  const [coupons, setCoupons] = useState([]);
 
   useEffect(() => {
     (async () => {
@@ -252,6 +451,11 @@ export default function SurveyPage() {
         const d = await r.json();
         if (!r.ok) throw new Error(d?.error || "読み込みに失敗しました");
         setStore(d.store);
+        try {
+          const cr = await fetch(`/api/coupons?storeId=${encodeURIComponent(storeId)}`);
+          const cd = await cr.json();
+          if (cr.ok) setCoupons(cd.coupons || []);
+        } catch (e) {}
       } catch (e) {
         setLoadErr(e.message);
       }
@@ -282,7 +486,7 @@ export default function SurveyPage() {
       const r = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, provider: store.aiProvider || "claude" }),
       });
       const d = await r.json().catch(() => null);
       if (!r.ok) {
@@ -312,6 +516,7 @@ export default function SurveyPage() {
     return (
       <Result
         store={store}
+        coupons={coupons}
         text={gt}
         onRegen={() => gen(ans, rid)}
         onRestart={() => { setAns({}); setGt(""); setRid(null); setStep(0); setView("survey"); }}

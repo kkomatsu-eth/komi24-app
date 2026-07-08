@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { C, F, Box, PBtn, iS, lS, getAuth, setAuth, api } from "../../components/ui";
-import { StoreEditor, ResponsesViewer } from "../../components/editor";
+import { StoreEditor, ResponsesViewer, StatsView, CouponsView } from "../../components/editor";
 
 export default function ServiceAdmin() {
   const [auth, setA] = useState(undefined);
@@ -65,7 +65,7 @@ export default function ServiceAdmin() {
                 <button onClick={() => del(sel)} style={{ background: "none", border: `1px solid #F4C7C3`, borderRadius: 10, padding: "8px 12px", cursor: "pointer", color: C.R, fontFamily: F, fontSize: 13 }}>店舗を削除</button>
               </div>
               <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-                {[["edit", "⚙️ 設定"], ["responses", "📊 回答"]].map(([k, l]) => (
+                {[["stats", "📈 分析"], ["edit", "⚙️ 設定"], ["coupons", "🎟 クーポン"], ["responses", "📊 回答"]].map(([k, l]) => (
                   <button key={k} onClick={() => setSelTab(k)} style={{
                     flex: 1, padding: "10px", borderRadius: 12, fontFamily: F, fontSize: 14, fontWeight: 700, cursor: "pointer",
                     border: `2px solid ${selTab === k ? C.P : C.b}`,
@@ -73,7 +73,9 @@ export default function ServiceAdmin() {
                   }}>{l}</button>
                 ))}
               </div>
+              {selTab === "stats" && <StatsView store={sel} />}
               {selTab === "edit" && <StoreEditor store={sel} isService={true} onSaved={() => {}} />}
+              {selTab === "coupons" && <CouponsView store={sel} />}
               {selTab === "responses" && <ResponsesViewer store={sel} />}
             </Box>
           </div>
